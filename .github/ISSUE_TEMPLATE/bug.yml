@@ -1,0 +1,27 @@
+name: Bug report
+description: A file the library reads or writes wrong.
+labels: [bug]
+body:
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The commit of github.com/wrenchcore/disrupt you use, as your go.mod's pseudo-version names it.
+      placeholder: v0.0.0-20261130120000-0123456789ab
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Game and file
+      description: The game, its platform and the file that fails.
+      placeholder: Watch Dogs 2, PC, data_win64\patch.fat
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The call you made, what you expected, and the error or output you got instead.
+    validations:
+      required: true
