@@ -17,7 +17,10 @@
 | --- | --- |
 | [`archive`](archive) | `.fat` indexes and their `.dat` contents: the name hash, headers and presets of every game and platform, reading by path, unpacking into a folder and packing it back, and `Stack`, the archives the game reads in order with the patches mods go into. |
 | [`archive/compress`](archive/compress) | The entries' compression: LZ4LW (Watch Dogs 2, Legion) and XMemCompress with its LZX decoder (Watch Dogs on PC). |
+| [`fcb`](fcb) | FCB binary object trees, versions 3 and 5: the game's databases, world layers and entity library, read and written. |
 | [`rml`](rml) | Binary XML (`.rml`), such as `profiler\profilertable.rml`, as a tree or as indented XML. |
+| [`world`](world) | Watch Dogs 2's world: every world layer's name and the entities it places, and the road network with ways by road between two points. |
+| [`vehicle`](vehicle) | Watch Dogs 2's vehicles: the ones it can spawn with their archetypes, and each model's make, name and kind. |
 | [`xbg`](xbg) | XBG meshes as triangles in world meters, grouped by material, such as the in-game map's. |
 | [`native`](native) | A C reader, writer and merger of Watch Dogs 2's `.fat` on PC, for plugins inside the game. |
 
