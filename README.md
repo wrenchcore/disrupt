@@ -21,6 +21,7 @@
 | [`rml`](rml) | Binary XML (`.rml`), such as `profiler\profilertable.rml`, as a tree or as indented XML. |
 | [`world`](world) | Watch Dogs 2's world: every world layer's name and the entities it places, and the road network with ways by road between two points. |
 | [`vehicle`](vehicle) | Watch Dogs 2's vehicles: the ones it can spawn with their archetypes, and each model's make, name and kind. |
+| [`weather`](weather) | Watch Dogs 2's weather presets: name and id of every weather the game can switch to. |
 | [`uitag`](uitag) | Watch Dogs 2's UI tags: the icons a text draws by a tag such as `[CONTRACTICON]`. |
 | [`xbg`](xbg) | XBG meshes as triangles in world meters, grouped by material, such as the in-game map's. |
 | [`native`](native) | A C reader, writer and merger of Watch Dogs 2's `.fat` on PC, for plugins inside the game. |
