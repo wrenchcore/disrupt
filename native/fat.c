@@ -1,6 +1,6 @@
 /* The functions fat.h declares, in plain C11 with no dependencies so any plugin can build them in.
 
-   fat_read loads a whole index (up to 256 MiB) and refuses, with the reason, an archive for another game or
+   fat_read loads a whole index (up to 256 MiB), from a file or a span of one (fat_span), and refuses, with the reason, an archive for another game or
    platform, one with dependencies or localized entries, and a compressed entry in an archive declared uncompressed.
    fat_write writes an index back, refusing a field too wide for its bits.
 
@@ -110,15 +110,29 @@ static int parse(const uint8_t *d, size_t size, fat_archive *out, char *err, siz
     return 0;
 }
 
+int fat_span_file(FILE *f, fat_span *out) {
+    *out = (fat_span){f, 0, 0};
+    return file_size(f, &out->size);
+}
+
 int fat_read(FILE *f, fat_archive *out, char *err, size_t errlen) {
+    fat_span s;
+    if (fat_span_file(f, &s)) {
+        memset(out, 0, sizeof *out);
+        return fail(err, errlen, "cannot read the file");
+    }
+    return fat_read_span(s, out, err, errlen);
+}
+
+int fat_read_span(fat_span s, fat_archive *out, char *err, size_t errlen) {
     memset(out, 0, sizeof *out);
-    uint64_t size;
-    if (file_size(f, &size)) return fail(err, errlen, "cannot read the file");
+    uint64_t size = s.size;
     if (size > MAX_INDEX) return fail(err, errlen, "index of %llu bytes is too large", (unsigned long long)size);
     uint8_t *data = malloc(size ? (size_t)size : 1);
     if (!data) return fail(err, errlen, "out of memory");
-    int rc = fread(data, 1, (size_t)size, f) == size ? parse(data, (size_t)size, out, err, errlen)
-                                                      : fail(err, errlen, "cannot read the file");
+    int rc = !fat_seek(s.file, (int64_t)s.offset, SEEK_SET) && fread(data, 1, (size_t)size, s.file) == size
+                 ? parse(data, (size_t)size, out, err, errlen)
+                 : fail(err, errlen, "cannot read the file");
     free(data);
     if (rc) fat_free(out);
     return rc;
@@ -212,14 +226,11 @@ int fat_merge(const fat_source *sources, size_t count, FILE *out_fat, FILE *out_
     for (size_t s = 0; s < count; s++) {
         fat_archive *a = &archives[s];
         char reason[256];
-        if (fat_read(sources[s].fat, a, reason, sizeof reason)) {
+        if (fat_read_span(sources[s].fat, a, reason, sizeof reason)) {
             fail(err, errlen, "%s: %s", sources[s].name, reason);
             goto done;
         }
-        if (file_size(sources[s].dat, &dat_sizes[s])) {
-            fail(err, errlen, "%s: cannot read the .dat file", sources[s].name);
-            goto done;
-        }
+        dat_sizes[s] = sources[s].dat.size;
         for (uint32_t i = 0; i < a->count; i++) {
             const fat_entry *e = &a->entries[i];
             if (e->offset > dat_sizes[s] || e->compressed_size > dat_sizes[s] - e->offset) {
@@ -260,7 +271,7 @@ int fat_merge(const fat_source *sources, size_t count, FILE *out_fat, FILE *out_
             fail(err, errlen, "mods add up to more than the archive format holds");
             goto done;
         }
-        if (write_zeros(out_dat, pad) || copy_range(from->dat, e.offset, e.compressed_size, out_dat, buf)) {
+        if (write_zeros(out_dat, pad) || copy_range(from->dat.file, from->dat.offset + e.offset, e.compressed_size, out_dat, buf)) {
             fail(err, errlen, "%s: copying file %016llX failed", from->name, (unsigned long long)e.hash);
             goto done;
         }

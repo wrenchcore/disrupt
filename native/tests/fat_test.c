@@ -6,6 +6,7 @@
                      sorted, and a file keeps the alignment it had in its source
      accepted        uncompressed archives with any platform or all-zero flags, as community packers write them,
                      and an index without its trailing localized count
+     spans           an index and its .dat stored one after the other behind other bytes in one file merge as files do
      refused         a file that is no .fat, a console archive, another game's table version, and an entry that
                      points past the end of its .dat, named by its source in the error
 
@@ -55,12 +56,52 @@ static fat_source make_source(const char *name, const spec *specs, uint32_t n) {
     fat_write(fat, &a);
     rewind(fat);
     free(a.entries);
-    return (fat_source){name, fat, dat};
+    fat_source s = {.name = name};
+    fat_span_file(fat, &s.fat);
+    fat_span_file(dat, &s.dat);
+    return s;
 }
 
 static void close_source(fat_source s) {
-    fclose(s.fat);
-    fclose(s.dat);
+    fclose(s.fat.file);
+    fclose(s.dat.file);
+}
+
+/* An index and its .dat stored one after the other in one file behind other bytes, as in a mod's package. */
+static void test_spans_inside_one_file(void) {
+    FILE *dat = tmpfile(), *fat = tmpfile(), *package = tmpfile();
+    spec specs[] = {{0x7, 16, "inside", 0}};
+    fat_archive a = make_archive(dat, specs, 1);
+    fat_write(fat, &a);
+    free(a.entries);
+    fat_span whole_fat, whole_dat;
+    fat_span_file(fat, &whole_fat);
+    fat_span_file(dat, &whole_dat);
+    fwrite("other bytes", 1, 11, package);
+    uint8_t buf[256];
+    size_t n = fread(buf, 1, sizeof buf, fat);
+    fwrite(buf, 1, n, package);
+    n = fread(buf, 1, sizeof buf, dat);
+    fwrite(buf, 1, n, package);
+    fat_source source = {"package", {package, 11, whole_fat.size}, {package, 11 + whole_fat.size, whole_dat.size}};
+
+    FILE *out_fat = tmpfile(), *out_dat = tmpfile();
+    fat_merge_stats stats;
+    char err[256];
+    CHECK(fat_merge(&source, 1, out_fat, out_dat, &stats, err, sizeof err) == 0);
+    rewind(out_fat);
+    fat_archive merged;
+    CHECK(fat_read(out_fat, &merged, err, sizeof err) == 0);
+    CHECK(merged.count == 1 && merged.entries[0].hash == 0x7);
+    char data[7] = {0};
+    CHECK(fseek(out_dat, (long)merged.entries[0].offset, SEEK_SET) == 0 && fread(data, 1, 6, out_dat) == 6);
+    CHECK(strcmp(data, "inside") == 0);
+    fat_free(&merged);
+    fclose(out_fat);
+    fclose(out_dat);
+    fclose(fat);
+    fclose(dat);
+    fclose(package);
 }
 
 static void read_back(FILE *dat, const fat_entry *e, char *out) {
@@ -155,7 +196,9 @@ static void test_uncompressed_pc_archive_is_accepted(uint32_t any_flags) {
     fat_write(fat, &a);
     fwrite("loose", 1, 5, dat);
     rewind(fat);
-    fat_source source = {"any", fat, dat};
+    fat_source source = {.name = "any"};
+    fat_span_file(fat, &source.fat);
+    fat_span_file(dat, &source.dat);
     FILE *out_fat = tmpfile(), *out_dat = tmpfile();
     fat_merge_stats stats;
     char err[256];
@@ -224,9 +267,9 @@ static void test_rejects(void) {
     fat_source broken = make_source("broken", past_end, 1);
     fat_entry lying = {0x9, 0, 4096, 0, 0};
     fat_archive a = {FLAGS, 0, &lying, 1};
-    rewind(broken.fat);
-    fat_write(broken.fat, &a);
-    rewind(broken.fat);
+    rewind(broken.fat.file);
+    fat_write(broken.fat.file, &a);
+    fat_span_file(broken.fat.file, &broken.fat);
     FILE *out_fat = tmpfile(), *out_dat = tmpfile();
     fat_merge_stats stats;
     CHECK(fat_merge(&broken, 1, out_fat, out_dat, &stats, err, sizeof err) != 0);
@@ -238,6 +281,7 @@ static void test_rejects(void) {
 
 int main(void) {
     test_entry_bit_packing();
+    test_spans_inside_one_file();
     test_later_source_wins();
     test_alignment_is_kept();
     test_uncompressed_pc_archive_is_accepted(FAT_PLATFORM_ANY | FAT_COMPRESSION_NONE << 8 | 70 << 16);

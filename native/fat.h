@@ -45,10 +45,17 @@ typedef struct {
     uint32_t count;
 } fat_archive;
 
+/* size bytes of file from offset: a whole file, or an index or .dat stored inside another, such as a mod's package. */
+typedef struct {
+    FILE *file;
+    uint64_t offset;
+    uint64_t size;
+} fat_span;
+
 typedef struct {
     const char *name;
-    FILE *fat;
-    FILE *dat;
+    fat_span fat;
+    fat_span dat;
 } fat_source;
 
 typedef struct {
@@ -58,8 +65,11 @@ typedef struct {
     uint64_t bytes;
 } fat_merge_stats;
 
-/* Reads an index; an archive for another game or platform is refused with why in err. */
+/* Sets out to the whole of f. Returns 0, or -1 when f's size cannot be read. */
+int fat_span_file(FILE *f, fat_span *out);
+/* Reads an index, the whole of f or a span; an archive for another game or platform is refused with why in err. */
 int fat_read(FILE *f, fat_archive *out, char *err, size_t errlen);
+int fat_read_span(fat_span s, fat_archive *out, char *err, size_t errlen);
 int fat_write(FILE *f, const fat_archive *a);
 void fat_free(fat_archive *a);
 
