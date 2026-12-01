@@ -25,6 +25,7 @@ import (
 	_ "embed"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 
@@ -81,13 +82,42 @@ func ReadLayers(s archive.Stack, keep func(layer string) bool) (map[string][]Ent
 	return layers, nil
 }
 
-// Entities lists the entities of a layer file in the order the tree holds them.
-func Entities(data []byte) ([]Entity, error) {
+// LayerFile is a layer's file in the game's archives.
+func LayerFile(layer string) string { return layerPath + layer + ".wlu" }
+
+// EntityNode reads the node of the entity named name in a layer of the game's archives, its components and all, such
+// as to copy them into an archetype.
+func EntityNode(s archive.Stack, layer, name string) (*fcb.Node, error) {
+	data, ok, err := s.Read(LayerFile(layer))
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("world: the archives hold no layer %s", layer)
+	}
+	root, err := layerRoot(data)
+	if err != nil {
+		return nil, err
+	}
+	n := root.Named(name)
+	if n == nil {
+		return nil, fmt.Errorf("world: layer %s holds no entity named %s", layer, name)
+	}
+	return n, nil
+}
+
+func layerRoot(data []byte) (*fcb.Node, error) {
 	if len(data) < wluHeader+fcb.HeaderSize || binary.LittleEndian.Uint32(data) != wluMagic ||
 		binary.LittleEndian.Uint32(data[wluHeader:]) != fcb.Magic {
 		return nil, errors.New("world: not a world layer")
 	}
 	root, _, err := fcb.ReadV5(data, wluHeader+fcb.HeaderSize)
+	return root, err
+}
+
+// Entities lists the entities of a layer file in the order the tree holds them.
+func Entities(data []byte) ([]Entity, error) {
+	root, err := layerRoot(data)
 	if err != nil {
 		return nil, err
 	}

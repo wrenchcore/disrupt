@@ -360,3 +360,34 @@ func (n *Node) Count() int {
 	}
 	return total
 }
+
+// Named is the first node of n's subtree, n included, whose FieldName is name; nil when none is.
+func (n *Node) Named(name string) *Node {
+	want := append([]byte(name), 0)
+	for _, a := range n.Attrs {
+		if a.Hash == FieldName && bytes.Equal(a.Data, want) {
+			return n
+		}
+	}
+	for _, c := range n.Children {
+		if found := c.Named(name); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// SetAll gives every attribute hash of n's subtree the bytes data and returns how many it set.
+func (n *Node) SetAll(hash uint32, data []byte) int {
+	set := 0
+	for i := range n.Attrs {
+		if n.Attrs[i].Hash == hash {
+			n.Attrs[i].Data = bytes.Clone(data)
+			set++
+		}
+	}
+	for _, c := range n.Children {
+		set += c.SetAll(hash, data)
+	}
+	return set
+}
