@@ -24,6 +24,7 @@
 | [`entitylib`](entitylib) | Watch Dogs 2's entity library: the archetypes the game spawns, read and added to. |
 | [`weather`](weather) | Watch Dogs 2's weather presets: name and id of every weather the game can switch to. |
 | [`uitag`](uitag) | Watch Dogs 2's UI tags: the icons a text draws by a tag such as `[CONTRACTICON]`. |
+| [`release`](release) | Which build of Watch Dogs 2 an installation is, from the `version.ini` in its archives. |
 | [`xbg`](xbg) | XBG meshes as triangles in world meters, grouped by material, such as the in-game map's. |
 | [`native`](native) | A C reader, writer and merger of Watch Dogs 2's `.fat` on PC, for plugins inside the game. |
 
