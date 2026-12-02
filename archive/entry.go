@@ -55,6 +55,15 @@ var schemeIDs = map[CompressionVersion][]Scheme{
 	9: {SchemeNone, SchemeOodle, SchemeLZMA, SchemeLZ4LW},
 }
 
+// Scheme returns the scheme the entry scheme ID id stands for in compression version c.
+func (c CompressionVersion) Scheme(id uint8) (Scheme, error) {
+	schemes := schemeIDs[c]
+	if int(id) >= len(schemes) {
+		return 0, fmt.Errorf("unknown compression scheme id %d for compression version %s", id, c)
+	}
+	return schemes[id], nil
+}
+
 // Entry is one file in an archive. Hash holds 32 bits in table versions 7 and 8.
 type Entry struct {
 	Hash             uint64
@@ -85,12 +94,11 @@ func parseEntry(h Header, e []byte) (Entry, error) {
 	entry.Offset = offsetWord >> sizeBits
 	entry.CompressedSize = uint32(offsetWord & (1<<sizeBits - 1))
 	entry.UncompressedSize = sizeWord >> schemeBits
-	id := sizeWord & (1<<schemeBits - 1)
-	schemes := schemeIDs[h.Compression]
-	if int(id) >= len(schemes) {
-		return Entry{}, fmt.Errorf("unknown compression scheme id %d for compression version %s", id, h.Compression)
+	scheme, err := h.Compression.Scheme(uint8(sizeWord & (1<<schemeBits - 1)))
+	if err != nil {
+		return Entry{}, err
 	}
-	entry.Scheme = schemes[id]
+	entry.Scheme = scheme
 	// Uncompressed entries store 0 as their uncompressed size.
 	if entry.Scheme == SchemeNone {
 		entry.UncompressedSize = entry.CompressedSize

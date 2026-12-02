@@ -123,8 +123,14 @@ func (a *Archive) Read(e Entry) ([]byte, error) {
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
-	raw = raw[:n]
+	return e.Decode(raw[:n])
+}
+
+// Decode returns raw, the bytes the .dat holds for e, decompressed: for a reader that gets them other than through
+// Read, such as from a plugin inside the game.
+func (e Entry) Decode(raw []byte) ([]byte, error) {
 	var data []byte
+	var err error
 	switch e.Scheme {
 	case SchemeNone:
 		data = raw
